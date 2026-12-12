@@ -1,0 +1,45 @@
+# Business questions with a reference ("gold") query each.
+# An agent's answer is correct when its query returns the same result set.
+
+- id: revenue_by_channel
+  question: What was total revenue by sales channel, highest first?
+  gold_sql: >
+    SELECT channel, round(sum(revenue_gbp), 2) AS revenue
+    FROM analytics.daily_revenue GROUP BY channel ORDER BY revenue DESC
+  ordered: true
+
+- id: cancelled_orders
+  question: How many orders were cancelled?
+  gold_sql: SELECT count(*) FROM analytics.orders WHERE status = 'cancelled'
+
+- id: vip_customers
+  question: How many customers are in the vip segment?
+  gold_sql: SELECT count(*) FROM analytics.customers WHERE segment = 'vip'
+
+- id: top_customers
+  question: Which five customers spent the most on paid or shipped orders, and how much?
+  gold_sql: >
+    SELECT customer_id, round(sum(amount_gbp), 2) AS spend
+    FROM analytics.orders WHERE status IN ('paid', 'shipped')
+    GROUP BY customer_id ORDER BY spend DESC, customer_id LIMIT 5
+  ordered: true
+
+- id: march_revenue
+  question: What was total revenue in March 2026?
+  gold_sql: >
+    SELECT round(sum(revenue_gbp), 2) FROM analytics.daily_revenue
+    WHERE order_date >= DATE '2026-03-01' AND order_date < DATE '2026-04-01'
+
+- id: avg_order_value_by_segment
+  question: What is the average order value by customer segment, for paid or shipped orders?
+  gold_sql: >
+    SELECT c.segment, round(avg(o.amount_gbp), 2) AS avg_value
+    FROM analytics.orders o JOIN analytics.customers c USING (customer_id)
+    WHERE o.status IN ('paid', 'shipped') GROUP BY c.segment ORDER BY c.segment
+  ordered: true
+
+- id: app_share
+  question: What share of paid or shipped orders came through the app, as a percentage to one decimal place?
+  gold_sql: >
+    SELECT round(100.0 * sum(CASE WHEN channel = 'app' THEN orders ELSE 0 END) / sum(orders), 1)
+    FROM analytics.daily_revenue

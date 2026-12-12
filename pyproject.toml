@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lakehouse-agent-gateway"
+version = "0.1.0"
+description = "A governed, read-only MCP server that lets AI agents query lakehouse data safely."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Kevin Brennan" }]
+requires-python = ">=3.11"
+dependencies = [
+  "mcp>=2.3,<3",
+  "duckdb>=1.1",
+  "sqlglot>=25",
+  "pyyaml>=6",
+]
+
+[project.optional-dependencies]
+snowflake = ["snowflake-connector-python>=3.12"]
+agent = ["anthropic>=0.40"]
+dev = ["pytest>=8", "ruff==0.17.7"]
+
+[project.scripts]
+lakehouse-gateway = "lakehouse_gateway.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

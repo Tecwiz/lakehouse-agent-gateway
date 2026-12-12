@@ -1,0 +1,30 @@
+# Gateway configuration. Copy and adjust for your environment.
+
+backend: duckdb            # duckdb (local, sample data) or snowflake
+
+limits:
+  max_rows: 200            # every query is capped at this many rows
+  timeout_seconds: 10      # queries running longer are cancelled
+  max_cell_chars: 500      # long text values are truncated before they reach the agent
+
+# Agents can only see these schemas. In DuckDB mode, "analytics" holds governed views.
+allowed_schemas:
+  - analytics
+
+# Columns masked for the agent. In DuckDB mode the gateway builds masked views.
+# In Snowflake mode, enforce the same rules with masking policies on the agent's role.
+masking:
+  customers.email: email
+  customers.full_name: redact
+  customers.postcode: partial
+
+audit:
+  path: .gateway/audit.jsonl
+
+snowflake:                 # used only when backend is snowflake; values come from environment variables
+  account_env: SNOWFLAKE_ACCOUNT
+  user_env: SNOWFLAKE_USER
+  private_key_path_env: SNOWFLAKE_PRIVATE_KEY_PATH
+  role: AGENT_READER       # a read-only role with masking policies applied
+  warehouse: AGENT_XS
+  database: ANALYTICS
