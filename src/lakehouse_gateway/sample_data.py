@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 FIRST = ["Ava", "Ben", "Chloe", "Dev", "Ella", "Finn", "Grace", "Hari", "Isla", "Jack", "Kai", "Lena"]
 LAST = ["Adams", "Brown", "Clarke", "Davies", "Evans", "Foster", "Green", "Hughes", "Iqbal", "Jones"]
-OUTWARD = ["SW7", "E14", "N1", "SE1", "W2", "EC2A", "M1", "B3", "LS1", "BS1"]
+OUTWARD = ["NW3", "E14", "N1", "SE1", "W2", "EC2A", "M1", "B3", "LS1", "BS1"]
 SEGMENTS = ["retail", "retail", "retail", "business", "vip"]
 CHANNELS = ["web", "web", "app", "store"]
 STATUSES = ["placed", "paid", "paid", "shipped", "shipped", "shipped", "cancelled"]
