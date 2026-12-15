@@ -1,0 +1,29 @@
+# Gateway configuration for the Snowflake backend (live test: docs/runbook-real-account.md).
+# Same limits, schemas and masking rules as gateway.yaml; masking is enforced by Snowflake policies
+# generated from these rules (python -m lakehouse_gateway.snowflake_setup).
+
+backend: snowflake
+
+limits:
+  max_rows: 200
+  timeout_seconds: 10
+  max_cell_chars: 500
+
+allowed_schemas:
+  - analytics
+
+masking:
+  customers.email: email
+  customers.full_name: redact
+  customers.postcode: partial
+
+audit:
+  path: .gateway/audit-snowflake.jsonl
+
+snowflake:                 # values come from environment variables, never from this file
+  account_env: SNOWFLAKE_ACCOUNT
+  user_env: GATEWAY_SNOWFLAKE_USER
+  private_key_path_env: GATEWAY_SNOWFLAKE_PRIVATE_KEY_PATH
+  role: AGENT_READER       # read-only role created by snowflake_setup
+  warehouse: AGENT_XS
+  database: ANALYTICS

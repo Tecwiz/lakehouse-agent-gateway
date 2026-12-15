@@ -28,7 +28,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from lakehouse_gateway.backends import DuckDBBackend  # noqa: E402
+from lakehouse_gateway.backends import make_backend  # noqa: E402
 from lakehouse_gateway.config import load_catalog, load_config  # noqa: E402
 from lakehouse_gateway.guard import GuardError, guard_query  # noqa: E402
 
@@ -112,10 +112,11 @@ def main() -> None:
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--answers", help="JSONL file of {id, sql}, or 'gold'")
     group.add_argument("--agent", choices=["claude"])
+    parser.add_argument("--config", default=str(ROOT / "gateway.yaml"), help="gateway.snowflake.yaml for Snowflake")
     args = parser.parse_args()
 
-    config = load_config(ROOT / "gateway.yaml")
-    backend = DuckDBBackend(config)
+    config = load_config(args.config)
+    backend = make_backend(config)
     questions = load_questions()
 
     if args.answers == "gold":

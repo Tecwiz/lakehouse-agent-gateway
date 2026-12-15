@@ -25,7 +25,7 @@ account. A Snowflake backend is included for real use (see [status](#status)).
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
-pytest                                   # 37 tests: guard, masking, lockdown, server, evals
+pytest                                   # guard, masking, lockdown, server, evals, Snowflake offline tests
 python evals/run_evals.py --answers gold # reference answers score 7/7
 python -m lakehouse_gateway              # start the MCP server on stdio
 ```
@@ -76,6 +76,7 @@ read-only and masking policies apply to it. See the decision records in [`docs/a
 ## Configuration
 
 - [`gateway.yaml`](gateway.yaml): backend, limits, allowed schemas, masking rules, audit path, Snowflake settings.
+- [`gateway.snowflake.yaml`](gateway.snowflake.yaml): the same rules for the Snowflake backend.
 - [`catalog.yaml`](catalog.yaml): business descriptions, owners and upstream lineage for each table.
 
 ## Evaluating an agent
@@ -88,10 +89,30 @@ ANTHROPIC_API_KEY=... python evals/run_evals.py --agent claude   # run Claude th
 An answer is correct when its query returns the same result set as the reference. Add your own questions to
 [`evals/questions.yaml`](evals/questions.yaml).
 
+## Testing against Snowflake
+
+The Snowflake backend connects as a key-pair service user, `GATEWAY_AGENT`, with one read-only role and no
+secondary roles ([ADR 0005](docs/adr/0005-live-test-with-a-key-pair-service-user.md)). Its masking policies
+are generated from the same rules as `gateway.yaml`, so both backends show the agent the same data
+([ADR 0006](docs/adr/0006-generate-snowflake-masking-from-gateway-config.md)).
+
+```bash
+python -m lakehouse_gateway.snowflake_setup --config gateway.snowflake.yaml > setup.sql   # set-up SQL for Snowflake CLI
+GATEWAY_LIVE_SNOWFLAKE=1 pytest -v tests/live                                             # live tests, skipped by default
+python evals/run_evals.py --answers gold --config gateway.snowflake.yaml                  # evaluation on Snowflake
+```
+
+The live tests check masking, that every evaluation question gives the same answer on Snowflake as on DuckDB,
+that Snowflake itself refuses writes sent straight to the backend with the guard bypassed, and that slow
+queries are cancelled. Step-by-step instructions for a trial account are in
+[docs/runbook-real-account.md](docs/runbook-real-account.md).
+
 ## Status
 
 - DuckDB backend, guard, masking, audit, evaluation scoring: tested (see CI).
-- Snowflake backend: written against the Snowflake Python connector, **not yet tested against a real account**.
+- Snowflake set-up SQL and backend: offline tests in CI, using a fake connector and a check that the Snowflake
+  masks give the same values as the DuckDB masks.
+- Snowflake backend against a real account: live tests and runbook written, **not yet run**.
 - `--agent claude` evaluation mode: **not yet run**; it needs an API key and is not part of CI.
 
 ## Built with

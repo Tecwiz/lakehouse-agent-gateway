@@ -21,5 +21,5 @@ data from the engine. In Snowflake mode the agent's role has masking policies on
 ## Consequences
 
 - Masking holds whatever SQL the agent writes, including expressions, joins and CTEs.
-- Masking rules live in `gateway.yaml` for DuckDB, and must be mirrored in Snowflake masking policies.
+- Masking rules live in `gateway.yaml`. The Snowflake masking policies are generated from them (ADR 0006).
 - `describe_table` tells the agent which columns are masked, so it does not try to analyse them.

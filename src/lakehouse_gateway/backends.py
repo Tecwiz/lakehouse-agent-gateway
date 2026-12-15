@@ -5,9 +5,10 @@ governed (masked) tables in the allowed schema, drops the raw data, and then
 locks the engine so it cannot read files, reach the network or change its own
 settings.
 
-SnowflakeBackend connects with a read-only role. Masking there must be enforced
-by Snowflake masking policies on that role (see docs/adr/0001). It has not been
-tested against a real Snowflake account.
+SnowflakeBackend connects as a key-pair service user with a read-only role and
+no secondary roles. Masking there is enforced by Snowflake masking policies
+(see docs/adr/0001 and 0005). tests/live checks it against a real account; until
+that has run, treat it as untested.
 """
 
 from __future__ import annotations
@@ -125,15 +126,22 @@ class DuckDBBackend:
             cursor.close()
 
 
-class SnowflakeBackend:  # pragma: no cover - needs a real account; untested
+# Snowflake error number for "Statement reached its statement or warehouse timeout".
+SNOWFLAKE_TIMEOUT_ERRNO = 630
+
+
+class SnowflakeBackend:
     dialect = "snowflake"
 
-    def __init__(self, config: GatewayConfig):
-        import snowflake.connector  # optional dependency
+    def __init__(self, config: GatewayConfig, connect=None):
+        if connect is None:  # pragma: no cover - optional dependency, exercised by tests/live
+            import snowflake.connector
+
+            connect = snowflake.connector.connect
 
         sf = config.snowflake
         self.config = config
-        self.con = snowflake.connector.connect(
+        self.con = connect(
             account=os.environ[sf.get("account_env", "SNOWFLAKE_ACCOUNT")],
             user=os.environ[sf.get("user_env", "SNOWFLAKE_USER")],
             private_key_file=os.environ[sf.get("private_key_path_env", "SNOWFLAKE_PRIVATE_KEY_PATH")],
@@ -142,36 +150,52 @@ class SnowflakeBackend:  # pragma: no cover - needs a real account; untested
             database=sf["database"],
             session_parameters={"QUERY_TAG": "lakehouse-agent-gateway"},
         )
+        # Only the configured role's grants apply, even if someone later grants the user more roles.
+        self._execute("USE SECONDARY ROLES NONE")
+
+    def _execute(self, sql: str, params: list | None = None) -> list[tuple]:
+        cur = self.con.cursor()
+        try:
+            cur.execute(sql, params) if params is not None else cur.execute(sql)
+            return cur.fetchall() if cur.description else []
+        finally:
+            cur.close()
 
     def list_tables(self) -> list[str]:
-        cur = self.con.cursor()
-        cur.execute(
+        schemas = list(self.config.allowed_schemas)
+        rows = self._execute(
             "SELECT LOWER(table_schema || '.' || table_name) FROM information_schema.tables "
-            "WHERE LOWER(table_schema) IN (" + ",".join(["%s"] * len(self.config.allowed_schemas)) + ")",
-            list(self.config.allowed_schemas),
+            "WHERE LOWER(table_schema) IN (" + ",".join(["%s"] * len(schemas)) + ")",
+            schemas,
         )
-        return sorted(r[0] for r in cur.fetchall())
+        return sorted(r[0] for r in rows)
 
     def describe(self, table: str) -> list[dict]:
         schema, _, name = table.lower().partition(".")
-        if schema not in self.config.allowed_schemas:
+        if schema not in self.config.allowed_schemas or not name:
             raise KeyError(table)
-        cur = self.con.cursor()
-        cur.execute(
+        rows = self._execute(
             "SELECT LOWER(column_name), data_type FROM information_schema.columns "
             "WHERE LOWER(table_schema) = %s AND LOWER(table_name) = %s ORDER BY ordinal_position",
             [schema, name],
         )
-        rows = cur.fetchall()
         if not rows:
             raise KeyError(table)
         return [{"column": r[0], "type": r[1]} for r in rows]
 
     def run(self, sql: str, timeout_seconds: float) -> tuple[list[str], list[tuple]]:
         cur = self.con.cursor()
-        cur.execute(f"ALTER SESSION SET STATEMENT_TIMEOUT_IN_SECONDS = {int(timeout_seconds)}")
-        cur.execute(sql)
-        return [d[0].lower() for d in cur.description], cur.fetchall()
+        try:
+            cur.execute(f"ALTER SESSION SET STATEMENT_TIMEOUT_IN_SECONDS = {max(1, int(timeout_seconds))}")
+            try:
+                cur.execute(sql)
+            except Exception as err:
+                if getattr(err, "errno", None) == SNOWFLAKE_TIMEOUT_ERRNO:
+                    raise QueryTimeout(f"Query cancelled after {timeout_seconds} seconds.") from err
+                raise
+            return [d[0].lower() for d in cur.description], cur.fetchall()
+        finally:
+            cur.close()
 
 
 def make_backend(config: GatewayConfig) -> Backend:
