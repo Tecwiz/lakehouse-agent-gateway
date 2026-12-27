@@ -112,7 +112,7 @@ queries are cancelled. Step-by-step instructions for a trial account are in
 - DuckDB backend, guard, masking, audit, evaluation scoring: tested (see CI).
 - Snowflake set-up SQL and backend: offline tests in CI, using a fake connector and a check that the Snowflake
   masks give the same values as the DuckDB masks.
-- Snowflake backend against a real account: live tests and runbook written, **not yet run**.
+- Snowflake backend against a real account: **passed** on a Snowflake trial account (Enterprise, AWS eu-west-2), 27 December 2026. Set-up script, all 13 live tests (masking, matching DuckDB answers, refused writes, query timeout, MCP end to end) and the evaluation set (7 of 7 correct) passed, signing in as a key-pair service user.
 - `--agent claude` evaluation mode: **not yet run**; it needs an API key and is not part of CI.
 
 ## Built with

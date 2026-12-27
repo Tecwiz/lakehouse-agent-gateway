@@ -2,7 +2,7 @@
 
 This runs the live tests in `tests/live` against a Snowflake trial, on a Mac. It only needs Snowflake. The full lakehouse run in [streaming-lakehouse-reference](https://github.com/Tecwiz/streaming-lakehouse-reference/blob/main/docs/runbook-real-account.md) includes these same steps as its Stage 2, so if you are doing that run, follow that runbook instead.
 
-Status: **untested**. The commands follow the official documentation listed at the end, and the set-up SQL and backend have offline tests, but the runbook has not yet been run end to end.
+Status: **passed** on 27 December 2026, on a Snowflake trial account (Enterprise, AWS eu-west-2): set-up, 13 of 13 live tests and 7 of 7 evaluation questions.
 
 ## Rules for the run
 
